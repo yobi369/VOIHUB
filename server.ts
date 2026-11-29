@@ -1,5 +1,13 @@
 import express from 'express';
 import { parseBearerToken, verifyFirebaseIdToken } from './serverAuth.ts';
+import {
+  BLOCKED_REPLY,
+  CHILD_SAFETY_RULES,
+  SAFEGUARDING_REPLY,
+  SAFETY_SETTINGS,
+  detectSafeguardingConcern,
+  redactPersonalInfo,
+} from './childSafety.ts';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
@@ -291,7 +299,7 @@ async function startServer() {
       const safetyNote =
         'All Cybersecurity material must teach strictly defensive, ethical, white-hat safety, cryptography, and protection principles—never provide actionable malware payloads or illegal intrusion instructions.';
 
-      const systemInstruction = `You are a distinguished children's computer science, AI, networking, and cybersecurity educator authoring monographs for VOI HUB (Classes 1–9). ${depthInstruction} ${safetyNote} Ensure every assessment item has exactly 4 distinct options and that correctAnswer matches one of the options verbatim. Do not use markdown headers inside prose paragraphs; write clean, structured prose.`;
+      const systemInstruction = `You are a distinguished children's computer science, AI, networking, and cybersecurity educator authoring monographs for VOI HUB (Classes 1–9). ${depthInstruction} ${safetyNote} Ensure every assessment item has exactly 4 distinct options and that correctAnswer matches one of the options verbatim. Do not use markdown headers inside prose paragraphs; write clean, structured prose.\n\n${CHILD_SAFETY_RULES}`;
 
       const prompt = `Create a comprehensive, deeply researched VOI HUB study monograph for children:
 - Class: ${grade} (Ages ${grade + 5}–${grade + 6})
@@ -307,6 +315,7 @@ Provide 4 to 5 thorough core conceptual sections (each with formal definition, m
         contents: prompt,
         config: {
           systemInstruction,
+          safetySettings: SAFETY_SETTINGS,
           responseMimeType: 'application/json',
           responseSchema: deepLessonSchema,
           thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
@@ -417,8 +426,8 @@ Provide 4 to 5 thorough core conceptual sections (each with formal definition, m
         model: MODEL_TEXT,
         contents: `Generate 3 original, engaging ${difficulty}-level practice problems for Class ${grade} ${subjectName} on "${topic}". Each problem must be clear for a Class ${grade} student while preserving real AI, networking, or defensive cybersecurity accuracy, with step-by-step derivations and a verified final answer.`,
         config: {
-          systemInstruction:
-            'You are a master educator writing hands-on AI, Networking, and ethical defensive Cybersecurity challenges for young learners in Classes 1–9.',
+          systemInstruction: `You are a master educator writing hands-on AI, Networking, and ethical defensive Cybersecurity challenges for young learners in Classes 1–9.\n\n${CHILD_SAFETY_RULES}`,
+          safetySettings: SAFETY_SETTINGS,
           responseMimeType: 'application/json',
           responseSchema: practiceSchema,
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -453,11 +462,19 @@ Provide 4 to 5 thorough core conceptual sections (each with formal definition, m
       const subjectName = cleanText(body.subjectName, MAX_TEXT.subjectName);
       const topic = cleanText(body.topic, MAX_TEXT.topic);
       const mode = pickOne(body.mode, MODES, 'socratic');
-      const message = cleanText(body.message, MAX_TEXT.message);
+      const rawMessage = cleanText(body.message, MAX_TEXT.message);
       const history = body.history;
-      if (!message || !topic || !subjectName || grade === null) {
+      if (!rawMessage || !topic || !subjectName || grade === null) {
         return res.status(400).json({ error: 'Missing or invalid fields: grade (1-9), subjectName, topic, message.' });
       }
+
+      // A child who may be at risk gets a fixed, human-reviewed reply. The model is not involved.
+      if (detectSafeguardingConcern(rawMessage)) {
+        console.warn('Safeguarding message handled with fixed reply (content not logged).');
+        return res.json({ reply: SAFEGUARDING_REPLY, safeguarding: true });
+      }
+      // Personal details are removed before anything leaves our server.
+      const message = redactPersonalInfo(rawMessage);
 
       const ai = getAiClient();
       const modeGuides: Record<string, string> = {
@@ -471,7 +488,7 @@ Provide 4 to 5 thorough core conceptual sections (each with formal definition, m
           'Connect this Grade ' + grade + ' topic to advanced university-level research, formal proofs, or real-world engineering systems.',
       };
 
-      const systemInstruction = `You are VOI HUB Mentor, an encouraging, crystal-clear specialist in Artificial Intelligence, Computer Networking, and defensive Cybersecurity teaching a Class ${grade} child (ages ${grade + 5}–${grade + 6}) studying "${topic}" in ${subjectName}. ${modeGuides[mode] || modeGuides.socratic} Always keep cybersecurity guidance strictly ethical and defensive. Keep formatting clean, legible, and well-structured without raw markdown noise.`;
+      const systemInstruction = `You are VOI HUB Mentor, an encouraging, crystal-clear specialist in Artificial Intelligence, Computer Networking, and defensive Cybersecurity teaching a Class ${grade} child (ages ${grade + 5}–${grade + 6}) studying "${topic}" in ${subjectName}. ${modeGuides[mode] || modeGuides.socratic} Always keep cybersecurity guidance strictly ethical and defensive. Keep formatting clean, legible, and well-structured without raw markdown noise.\n\n${CHILD_SAFETY_RULES}`;
 
       const chatHistory = Array.isArray(history)
         ? history
@@ -479,7 +496,7 @@ Provide 4 to 5 thorough core conceptual sections (each with formal definition, m
             .slice(-10)
             .map((h: any) => ({
               role: h.role,
-              parts: [{ text: cleanText(h.content, MAX_TEXT.historyItem) }],
+              parts: [{ text: redactPersonalInfo(cleanText(h.content, MAX_TEXT.historyItem)) }],
             }))
             .filter((h) => h.parts[0].text.length > 0)
         : [];
@@ -489,12 +506,15 @@ Provide 4 to 5 thorough core conceptual sections (each with formal definition, m
         history: chatHistory,
         config: {
           systemInstruction,
+          safetySettings: SAFETY_SETTINGS,
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         },
       });
 
       const reply = await chat.sendMessage({ message });
-      res.json({ reply: reply.text ?? '' });
+      // A filtered or empty response must never reach a child as a blank bubble.
+      const replyText = (reply.text ?? '').trim();
+      res.json({ reply: replyText || BLOCKED_REPLY });
     } catch (error: any) {
       sendApiError(res, '/api/tutor/chat', error, 'Tutor communication failed.');
     }
