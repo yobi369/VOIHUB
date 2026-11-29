@@ -7,6 +7,16 @@ export interface FirebaseIdentity {
 type Fetcher = typeof fetch;
 
 /**
+ * Extracts the token from an `Authorization: Bearer <token>` header.
+ * Returns null when the header is missing or malformed.
+ */
+export function parseBearerToken(header: string | undefined | null): string | null {
+  if (typeof header !== 'string') return null;
+  const match = /^Bearer\s+(\S+)$/i.exec(header.trim());
+  return match ? match[1] : null;
+}
+
+/**
  * Verifies a Firebase ID token against the Firebase Authentication project
  * associated with the supplied Web API key. Invalid credentials return null;
  * transport/provider failures throw so callers can fail closed with 503.

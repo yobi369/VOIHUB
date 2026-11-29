@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { verifyFirebaseIdToken } from '../serverAuth.ts';
+import { parseBearerToken, verifyFirebaseIdToken } from '../serverAuth.ts';
 
 const validKey = 'AIzaSyExampleFirebaseWebApiKey123';
 
@@ -98,4 +98,21 @@ test('disabled Firebase accounts are rejected', async () => {
     }), { status: 200 })
   );
   assert.equal(identity, null);
+});
+
+test('parseBearerToken accepts a standard Authorization header', () => {
+  assert.equal(parseBearerToken('Bearer abc.def.ghi'), 'abc.def.ghi');
+  assert.equal(parseBearerToken('bearer abc.def.ghi'), 'abc.def.ghi');
+  assert.equal(parseBearerToken('  Bearer   abc.def.ghi  '), 'abc.def.ghi');
+});
+
+test('parseBearerToken rejects missing or malformed headers', () => {
+  assert.equal(parseBearerToken(undefined), null);
+  assert.equal(parseBearerToken(null), null);
+  assert.equal(parseBearerToken(''), null);
+  assert.equal(parseBearerToken('Bearer'), null);
+  assert.equal(parseBearerToken('Bearer '), null);
+  assert.equal(parseBearerToken('Basic abc123'), null);
+  assert.equal(parseBearerToken('abc.def.ghi'), null);
+  assert.equal(parseBearerToken('Bearer two tokens'), null);
 });

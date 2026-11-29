@@ -1,5 +1,5 @@
 import express from 'express';
-import { verifyFirebaseIdToken } from './serverAuth.ts';
+import { parseBearerToken, verifyFirebaseIdToken } from './serverAuth.ts';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
@@ -57,14 +57,13 @@ const firebaseAuthGuard: express.RequestHandler = async (req, res, next) => {
     return res.status(503).json({ error: 'AI authentication is not configured.' });
   }
 
-  const authorization = req.get('authorization') || '';
-  const match = /^Bearer\\s+([^\\s]+)$/i.exec(authorization);
-  if (!match) {
+  const idToken = parseBearerToken(req.get('authorization'));
+  if (!idToken) {
     return res.status(401).json({ error: 'Sign in to use AI-powered learning features.' });
   }
 
   try {
-    const identity = await verifyFirebaseIdToken(match[1], webApiKey);
+    const identity = await verifyFirebaseIdToken(idToken, webApiKey);
     if (!identity) {
       return res.status(401).json({ error: 'Your session is invalid or has expired. Please sign in again.' });
     }
