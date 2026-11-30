@@ -62,8 +62,10 @@ jobs:
       - name: Smoke-test serverless API bundle
         run: bun run smoke:serverless
 
-      - name: Upload serverless API bundle
-        uses: actions/upload-artifact@v4
-        with:
-          name: server-bundle
-          path: server-bundle/
+      - name: Print bundle for one-time bootstrap (temporary)
+        run: |
+          sha256sum server-bundle/app.mjs
+          echo "-----BEGIN-BUNDLE-----"
+          base64 -w0 server-bundle/app.mjs | fold -w 120
+          echo
+          echo "-----END-BUNDLE-----"
