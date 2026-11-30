@@ -62,10 +62,10 @@ jobs:
       - name: Smoke-test serverless API bundle
         run: bun run smoke:serverless
 
-      - name: Print bundle for one-time bootstrap (temporary)
+      - name: Committed serverless bundle is up to date
         run: |
-          sha256sum server-bundle/app.mjs
-          echo "-----BEGIN-BUNDLE-----"
-          base64 -w0 server-bundle/app.mjs | fold -w 120
-          echo
-          echo "-----END-BUNDLE-----"
+          if [ -n "$(git status --porcelain -- server-bundle)" ]; then
+            echo "::error::server-bundle/app.mjs is out of date. Run 'bun run build:api' and commit it."
+            git --no-pager diff --stat -- server-bundle
+            exit 1
+          fi

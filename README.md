@@ -109,3 +109,23 @@ See [SECURITY.md](./SECURITY.md) for vulnerability reporting guidance. Do not pu
 - Include tests for security-sensitive and business-critical changes.
 - Do not claim a feature, test, or deployment is complete without evidence.
 - Never commit secrets, production student data, or private credentials.
+
+## Deploy on Vercel
+
+The frontend is served as static files and the API runs as one serverless function
+(`api/[...slug].js`, 60 s limit, see `vercel.json`). `server.ts` is only for local dev and
+traditional Node hosting.
+
+1. **Import the repo** in Vercel. `vercel.json` sets the Vite build and output directory.
+2. **Environment variables** (Project Settings -> Environment Variables):
+   - `GEMINI_API_KEY` - required for lessons, practice and the tutor.
+   - `FIREBASE_WEB_API_KEY` - the `apiKey` from `firebase-applet-config.json`; without it every AI request returns 503.
+   - `GEMINI_MODEL` - optional override if the default model name is unavailable.
+3. **Add Redis for shared rate limits:** Storage / Marketplace -> *Upstash Redis*, connect it to the project. It injects `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Without it, limits are per serverless instance and the daily AI cap is not reliable.
+4. **Authorize the domain in Firebase:** Firebase Console -> Authentication -> Settings -> *Authorized domains* -> add your `*.vercel.app` URL and any custom domain. Google sign-in fails with `auth/unauthorized-domain` until you do.
+5. **Deploy**, then check `https://<your-domain>/api/health` returns `{"ok":true,...}`.
+
+**Changing server code:** the function runs the committed bundle `server-bundle/app.mjs`. After editing `app.ts` or the server modules it imports, run `bun run build:api` and commit the result. CI fails if the bundle is out of date.
+
+Vercel's free Hobby plan is for personal, non-commercial use; a school-run service should use a paid plan.
+
