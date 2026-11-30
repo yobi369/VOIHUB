@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build",
+    "build:api": "vite build -c vite.api.config.ts",
+    "smoke:serverless": "node scripts/smoke-serverless.mjs",
     "preview": "vite preview",
     "start": "tsx server.ts --prod",
     "typecheck": "tsc --noEmit",
