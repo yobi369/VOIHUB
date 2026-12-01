@@ -72,7 +72,8 @@ The production server serves the compiled `dist/` directory and the API. Configu
 | `GEMINI_API_KEY` | — | Required for AI endpoints |
 | `FIREBASE_WEB_API_KEY` | — | Server-side Firebase ID-token verification key (Identity Toolkit API) |
 | `GEMINI_MODEL` | `gemini-4-hydrogen` | Gemini model override |
-| `AI_RATE_MAX` | `30` | Maximum AI requests per client window |
+| `AI_RATE_MAX` | `30` | Maximum AI requests per signed-in account per window |
+| `AI_IP_RATE_MAX` | `300` | Maximum AI requests per client IP per window (high, because a school often shares one IP) |
 | `AI_RATE_WINDOW_MS` | `600000` | AI request window in milliseconds |
 | `AI_DAILY_CAP` | `5000` | Process-local AI request cap per UTC day |
 | `PORT` | `3000` | HTTP server port |
@@ -109,6 +110,23 @@ See [SECURITY.md](./SECURITY.md) for vulnerability reporting guidance. Do not pu
 - Include tests for security-sensitive and business-critical changes.
 - Do not claim a feature, test, or deployment is complete without evidence.
 - Never commit secrets, production student data, or private credentials.
+
+## Lesson library (works without sign-in or AI)
+
+Most lessons would otherwise need a Google sign-in and a live AI call. Instead, generate them once
+and serve them as static files so any child can read them, quickly and offline-friendly:
+
+```bash
+bun run lessons:plan                               # shows how many lessons are missing (no API key needed)
+GEMINI_API_KEY=... bun run lessons:generate --grade 1 --limit 20   # try a small batch first
+GEMINI_API_KEY=... bun run lessons:generate        # then everything (resumable; re-run to retry failures)
+```
+
+- Files go to `public/lessons/<moduleId>.json` plus `manifest.json`; commit them and redeploy.
+- Each lesson must pass an automatic quality check (enough concepts, a worked example, flashcards, 4-option quiz questions with a valid answer) and a safety keyword screen. Lessons that need a person to read them are written to `public/lessons/_review/` (not served).
+- **A person should read a sample before launch, especially Cybersecurity lessons.** AI text can contain mistakes.
+- The app loads: device copy -> built-in lesson -> library file -> live AI. A lesson opened once is kept on the device for offline use.
+- Options: `--grade`, `--subject`, `--limit`, `--concurrency` (default 2), `--model`, `--out`, `--dry-run`.
 
 ## Deploy on Vercel
 

@@ -3,9 +3,9 @@ import { ArrowRight, Award, Cpu, FlaskConical, Search, Terminal, Users } from 'l
 import { ALL_MODULES, findModuleById } from '../data/curriculum';
 import type { CurriculumModule, SandboxTabKind } from '../types';
 
-const HERO_IMAGE_URL = new URL('../src/assets/images/tech_hub_hero_1795693277942.jpg', import.meta.url).href;
-const AI_LAB_IMAGE_URL = new URL('../src/assets/images/lab_ai_network_1795693278093.jpg', import.meta.url).href;
-const CYBER_LAB_IMAGE_URL = new URL('../src/assets/images/lab_cyber_shield_1795693278793.jpg', import.meta.url).href;
+const HERO_IMAGE_URL = new URL('../src/assets/images/tech_hub_hero_1795693277942.webp', import.meta.url).href;
+const AI_LAB_IMAGE_URL = new URL('../src/assets/images/lab_ai_network_1795693278093.webp', import.meta.url).href;
+const CYBER_LAB_IMAGE_URL = new URL('../src/assets/images/lab_cyber_shield_1795693278793.webp', import.meta.url).href;
 
 interface GradeSelectorProps {
   onSelectGrade: (grade: number) => void;

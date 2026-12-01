@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -23,6 +23,7 @@ import {
 } from '../data/foundationalLessons';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { playCorrectAnswerSound, playTopicCompleteSound } from '../services/audioService';
+import { fetchLibraryLesson } from '../services/staticLessons';
 import { generateDeepLesson, generatePracticeDrill, type PracticeProblem } from '../services/geminiService';
 import {
   getLessonFromVault,
@@ -35,7 +36,7 @@ import {
 import type { CurriculumModule, DeepLessonContent, SubjectMeta } from '../types';
 import ConceptDiagram from './ConceptDiagram';
 import LoadingSpinner from './LoadingSpinner';
-import SimulationsLab from './SimulationsLab';
+const SimulationsLab = lazy(() => import('./SimulationsLab'));
 import VoiAssistant from './VoiAssistant';
 
 interface LearningModuleProps {
@@ -191,7 +192,29 @@ const LearningModule: React.FC<LearningModuleProps> = ({ grade, subject, initial
         }
       }
 
-      // 3. Synthesize via Server-Side Gemini 4 API
+      // 3. Pre-generated lesson library (static files: no sign-in or AI call needed)
+      if (!forceAiRefresh && requestedDepth === 'standard') {
+        setIsLoading(true);
+        setLesson(buildSyllabusBriefLesson(mod));
+        const libraryLesson = await fetchLibraryLesson(mod.id);
+        if (libraryLesson) {
+          const normalized = normalizeDeepLessonContent(libraryLesson, {
+            moduleId: mod.id,
+            grade: mod.grade,
+            subjectName: mod.subjectName,
+            topic: mod.title,
+            depthLevel: 'standard',
+            source: 'ai-monograph',
+          });
+          setLesson(normalized);
+          setIsLoading(false);
+          // Keep a copy on the device so the lesson works offline next time.
+          await saveLessonToVault(normalized).catch(() => {});
+          return;
+        }
+      }
+
+      // 4. Synthesize via Server-Side Gemini API
       setIsLoading(true);
       setLesson(buildSyllabusBriefLesson(mod));
       try {
@@ -856,7 +879,9 @@ const LearningModule: React.FC<LearningModuleProps> = ({ grade, subject, initial
           {/* TAB 03: INTERACTIVE SIMULATION LAB */}
           {activeTab === 'simulation' && (
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-6">
-              <SimulationsLab initialSim={activeMod.simType} contextTopic={activeMod.title} />
+              <Suspense fallback={<LoadingSpinner label="Loading lab…" />}>
+                <SimulationsLab initialSim={activeMod.simType} contextTopic={activeMod.title} />
+              </Suspense>
             </div>
           )}
 

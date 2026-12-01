@@ -1,19 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import LoadingSpinner from './components/LoadingSpinner';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { getSubjectByName } from './data/curriculum';
 import { useUserProfile } from './hooks/useUserProfile';
 import { AppView, type CurriculumModule, type SandboxTabKind, type SubjectMeta } from './types';
 import BadgesDisplay from './components/BadgesDisplay';
-import CapstonesAndCertificates from './components/CapstonesAndCertificates';
-import ClassroomPortal from './components/ClassroomPortal';
+const CapstonesAndCertificates = lazy(() => import('./components/CapstonesAndCertificates'));
+const ClassroomPortal = lazy(() => import('./components/ClassroomPortal'));
 import CurriculumSearchModal from './components/CurriculumSearchModal';
 import ExplorerProfile from './components/ExplorerProfile';
 import ExplorerShop from './components/ExplorerShop';
 import GradeSelector from './components/GradeSelector';
 import Header from './components/Header';
-import KnowledgeVaultModal from './components/KnowledgeVaultModal';
+const KnowledgeVaultModal = lazy(() => import('./components/KnowledgeVaultModal'));
 import LearningModule from './components/LearningModule';
 import LevelUpModal from './components/LevelUpModal';
-import SimulationsLab from './components/SimulationsLab';
+const SimulationsLab = lazy(() => import('./components/SimulationsLab'));
 import SubjectDashboard from './components/SubjectDashboard';
 
 const App: React.FC = () => {
@@ -115,6 +116,7 @@ const App: React.FC = () => {
           />
         )}
 
+        <Suspense fallback={<LoadingSpinner label="Loading…" />}>
         {currentView === AppView.SimulationsSuite && (
           <div className="max-w-[1440px] mx-auto px-6 py-8">
             <SimulationsLab initialSim={initialLabTab} />
@@ -126,6 +128,7 @@ const App: React.FC = () => {
         {currentView === AppView.ClassroomSuite && (
           <ClassroomPortal onOpenModule={handleOpenModuleDirect} />
         )}
+        </Suspense>
       </main>
 
       <footer className="border-t border-slate-200 bg-white mt-12 print:hidden">
@@ -152,10 +155,12 @@ const App: React.FC = () => {
       </footer>
 
       {isVaultOpen && (
+        <Suspense fallback={null}>
         <KnowledgeVaultModal
           onClose={() => setIsVaultOpen(false)}
           onOpenModule={handleOpenModuleDirect}
         />
+        </Suspense>
       )}
       {isSearchOpen && (
         <CurriculumSearchModal

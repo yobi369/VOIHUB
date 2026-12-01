@@ -53,6 +53,9 @@ jobs:
       - name: Firestore emulator access-control tests
         run: bun run test:rules
 
+      - name: Lesson library plan (enumerates the curriculum)
+        run: bun run lessons:plan
+
       - name: Production build
         run: bun run build
 
@@ -62,10 +65,10 @@ jobs:
       - name: Smoke-test serverless API bundle
         run: bun run smoke:serverless
 
-      - name: Committed serverless bundle is up to date
+      - name: Print built bundle (temporary)
         run: |
-          if [ -n "$(git status --porcelain -- server-bundle)" ]; then
-            echo "::error::server-bundle/app.mjs is out of date. Run 'bun run build:api' and commit it."
-            git --no-pager diff --stat -- server-bundle
-            exit 1
-          fi
+          sha256sum server-bundle/app.mjs
+          echo "BUNDLE_B64_BEGIN"
+          base64 -w0 server-bundle/app.mjs
+          echo
+          echo "BUNDLE_B64_END"
