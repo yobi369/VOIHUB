@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import type { AccountType, ClassroomRecord, QuestProgress, UserProfile } from '../types';
+import GuardianConsentDialog from '../components/GuardianConsentDialog';
 import {
   BADGES,
   DAILY_QUESTS,
@@ -17,6 +18,7 @@ import {
   fetchJoinedClassrooms,
   loadUserProfileFromCloud,
   signInWithGoogle as firebaseSignInWithGoogle,
+  secureCode,
   signOutUser as firebaseSignOutUser,
   syncParentLinkSnapshot,
   syncStudentMemberSnapshot,
@@ -24,15 +26,18 @@ import {
 } from '../services/firebase';
 
 const PROFILE_KEY = 'voiHubUserProfile_v2';
+// Parent/guardian agreement is kept on the device only; Firestore rules do not allow extra profile fields.
+const CONSENT_KEY = 'voiHubGuardianConsent_v1';
 
-const generateInviteCode = () => {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let suffix = '';
-  for (let i = 0; i < 6; i++) {
-    suffix += chars[Math.floor(Math.random() * chars.length)];
+const hasGuardianConsent = (): boolean => {
+  try {
+    return Boolean(localStorage.getItem(CONSENT_KEY));
+  } catch {
+    return false;
   }
-  return `KID-${suffix}`;
 };
+
+const generateInviteCode = () => `KID-${secureCode(6)}`;
 
 const getInitialProfile = (): UserProfile => {
   const today = new Date().toISOString().split('T')[0];
@@ -524,7 +529,10 @@ export const UserProfileProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setJoinedClassrooms((prev) => prev.filter((c) => c.id !== classId));
   }, []);
 
-  const signInWithGoogle = useCallback(async () => {
+  const [consentOpen, setConsentOpen] = useState(false);
+  const consentWaiter = useRef<{ resolve: () => void; reject: (err: Error) => void } | null>(null);
+
+  const runGoogleSignIn = useCallback(async () => {
     setCloudError(null);
     try {
       await firebaseSignInWithGoogle();
@@ -532,6 +540,37 @@ export const UserProfileProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setCloudError(err?.message || 'Google sign-in cancelled or failed.');
       throw err;
     }
+  }, []);
+
+  // Children use this app, so the first sign-in on a device requires parent/guardian agreement.
+  const signInWithGoogle = useCallback((): Promise<void> => {
+    if (hasGuardianConsent()) return runGoogleSignIn();
+    return new Promise<void>((resolve, reject) => {
+      consentWaiter.current = { resolve, reject };
+      setConsentOpen(true);
+    });
+  }, [runGoogleSignIn]);
+
+  const acceptGuardianConsent = useCallback(() => {
+    try {
+      localStorage.setItem(CONSENT_KEY, new Date().toISOString());
+    } catch {
+      /* storage unavailable: the dialog will simply show again next time */
+    }
+    setConsentOpen(false);
+    const waiter = consentWaiter.current;
+    consentWaiter.current = null;
+    // Called directly from the click handler so the browser still allows the Google popup.
+    runGoogleSignIn().then(
+      () => waiter?.resolve(),
+      (err) => waiter?.reject(err)
+    );
+  }, [runGoogleSignIn]);
+
+  const declineGuardianConsent = useCallback(() => {
+    setConsentOpen(false);
+    consentWaiter.current?.reject(new Error('A parent or guardian must agree before signing in.'));
+    consentWaiter.current = null;
   }, []);
 
   const signOutUser = useCallback(async () => {
@@ -593,6 +632,7 @@ export const UserProfileProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }}
     >
       {children}
+      {consentOpen && <GuardianConsentDialog onAccept={acceptGuardianConsent} onDecline={declineGuardianConsent} />}
     </UserProfileContext.Provider>
   );
 };

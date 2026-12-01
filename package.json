@@ -6,9 +6,17 @@
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build",
+    "build:api": "vite build -c vite.api.config.ts",
+    "lessons:plan": "tsx scripts/generate-lesson-library.ts --dry-run",
+    "lessons:generate": "tsx scripts/generate-lesson-library.ts",
+    "smoke:serverless": "node scripts/smoke-serverless.mjs",
     "preview": "vite preview",
-    "start": "tsx server.ts",
-    "lint": "tsc --noEmit"
+    "start": "tsx server.ts --prod",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/server*.test.ts tests/childSafety.test.ts tests/lessonQuality.test.ts",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "lint": "eslint firestore.rules",
+    "test:rules": "firebase emulators:exec --config firebase.test.json --project demo-voihub-rules --only firestore \"tsx --test tests/firestoreRules.test.ts\""
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
