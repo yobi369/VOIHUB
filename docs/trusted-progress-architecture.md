@@ -71,7 +71,9 @@ The current API verifies Firebase ID tokens but the repository does not yet decl
 
 - Add and pin the supported Firebase Admin SDK using the repository's Bun lockfile workflow.
 - Initialize it only in server modules; never import it from browser entry points.
-- Prefer workload identity / platform-managed credentials where available. Otherwise use a dedicated least-privilege service account secret configured only in the server environment.
+- The confirmed hosting target is Vercel, with Firebase Authentication and Firestore. Keep the Admin SDK in the server-only Vercel function bundle; never import it from Vite/browser code.
+- Prefer workload identity / platform-managed credentials where available. If Vercel requires a static credential, configure a dedicated least-privilege service-account JSON as a Vercel server environment variable (for example `FIREBASE_SERVICE_ACCOUNT_JSON`) and parse it only inside the server-only initializer. Do not use `VITE_` prefixes, expose it to preview/client bundles, or paste the secret into GitHub issues, PR comments or chat.
+- Use separate Firebase projects/service accounts for preview and production where possible. Grant only the Firestore permissions required by the trusted progress service; do not use a personal owner credential.
 - Never commit service-account JSON, private keys, access tokens or production credentials.
 - Restrict the service account to the exact Firestore database and operations required.
 - Add a startup/configuration test proving the API fails closed when privileged credentials are absent.
